@@ -486,3 +486,7 @@ grep -E '^CONFIG_(HYPERV|HYPERV_STORAGE|HYPERV_NET|PCI_HYPERV|SCSI|BLK_DEV_SD|NV
    <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=byJoey/Actions-bbr-v3&type=Timeline" />
  </picture>
 </a>
+
+## 许可
+
+本项目采用 [MIT + NO CLAUDE (MITNC-1.0)](LICENSE) 许可：对除 Anthropic 及其模型与爬虫以外的所有人按 MIT 条款开放。
