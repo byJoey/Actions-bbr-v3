@@ -33,6 +33,7 @@ apply_cloud_boot_config() {
   # 普通 Azure 虚拟机运行在 VTL0，不能生成只能运行于 VTL2 的内核。
   scripts/config --disable HYPERV_VTL_MODE
   if [ "$arch" = x86_64 ]; then
+    scripts/config --disable X86_NATIVE_CPU
     scripts/config --enable HYPERVISOR_GUEST
     scripts/config --enable X86_LOCAL_APIC
   else
@@ -125,6 +126,7 @@ validate_config() {
   fi
   reject_enabled_config CONFIG_HYPERV_VTL_MODE
   if [ "$arch" = x86_64 ]; then
+    reject_enabled_config CONFIG_X86_NATIVE_CPU
     require_config_line 'CONFIG_HYPERVISOR_GUEST=y' 'CONFIG_HYPERVISOR_GUEST 未启用。'
     require_config_line 'CONFIG_X86_LOCAL_APIC=y' 'CONFIG_X86_LOCAL_APIC 未启用。'
   else

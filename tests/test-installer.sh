@@ -285,6 +285,22 @@ test_real_deb_package_metadata() (
     grep -qx CONFIG_HYPERV=y "$fixture_dir/packages/kernel.config" || fail '真实 deb 配置提取失败'
 )
 
+test_old_x86_boot_guard() (
+    CPUINFO_FILE="$TEST_DIR/cpuinfo"
+    printf 'flags\t: sse4_2 avx avx2 bmi1\n' > "$CPUINFO_FILE"
+    for tag in x86_64-7.3.4 x86_64-7.3.9-max x86_64-7.3.10; do
+        expect_failure download_and_install_release '[]' "$tag" > "$TEST_DIR/reject.log"
+        grep -q 'BMI' "$TEST_DIR/reject.log" || fail "未在下载前拦住 $tag"
+    done
+    printf 'flags\t: sse4_2 avx bmi2\n' > "$CPUINFO_FILE"
+    expect_failure assert_release_cpu x86_64-7.3.6-max > /dev/null
+    for tag in arm64-7.3.4 x86_64-7.3.3 x86_64-7.4.0-max; do
+        assert_release_cpu "$tag"
+    done
+    printf 'flags\t: sse4_2 avx bmi1 avx2 bmi2\n' > "$CPUINFO_FILE"
+    assert_release_cpu x86_64-7.3.10-max
+)
+
 test_download_filters_and_isolates_packages() (
     if ! command -v jq >/dev/null 2>&1; then
         echo '跳过：宿主机没有 jq。'
@@ -324,6 +340,7 @@ for test_name in \
     test_ipv6_connection_protection \
     test_ipv6_disable_and_restore_own_config \
     test_real_deb_package_metadata \
+    test_old_x86_boot_guard \
     test_download_filters_and_isolates_packages; do
     "$test_name"
     echo "通过：$test_name"

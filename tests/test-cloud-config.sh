@@ -73,6 +73,9 @@ for arch in x86_64 arm64; do
 
   # 故意不给云驱动，并放入普通云主机不应启用的模式，验证策略完整补齐。
   printf 'CONFIG_HYPERV_VTL_MODE=y\nCONFIG_CPU_BIG_ENDIAN=y\n' > "$test_dir/workspace/$baseline"
+  if [ "$arch" = x86_64 ]; then
+    echo 'CONFIG_X86_NATIVE_CPU=y' >> "$test_dir/workspace/$baseline"
+  fi
   if ! (cd "$test_dir/kernel" && PATH="$test_dir/bin:$PATH" \
     GITHUB_WORKSPACE="$test_dir/workspace" KERNEL_VERSION=test \
     bash "$repo_dir/scripts/prepare-kernel-config.sh" "$arch") > "$test_dir/prepare.log" 2>&1; then
@@ -81,6 +84,7 @@ for arch in x86_64 arm64; do
   fi
   assert_cloud_config "$test_dir/workspace/build-configs/$arch.config"
   if [ "$arch" = x86_64 ]; then
+    grep -qx '# CONFIG_X86_NATIVE_CPU is not set' "$test_dir/kernel/.config"
     grep -qx CONFIG_HYPERVISOR_GUEST=y "$test_dir/kernel/.config"
     grep -qx CONFIG_X86_LOCAL_APIC=y "$test_dir/kernel/.config"
   fi

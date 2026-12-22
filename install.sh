@@ -49,6 +49,7 @@ BOOT_DIR="/boot"
 BOOT_BACKUP_DIR="/var/backups/joeyblog-kernel"
 DKMS_STATE_DIR="/var/lib/dkms"
 DMI_VENDOR_FILE="/sys/class/dmi/id/sys_vendor"
+CPUINFO_FILE="/proc/cpuinfo"
 # 安全加固配置（Dirty Frag 风险面收敛）
 SECURITY_MODPROBE_CONF="/etc/modprobe.d/99-joeyblog-security.conf"
 # 脚本远程入口和本地快捷命令
@@ -1393,11 +1394,26 @@ install_packages() {
     fi
 }
 
+# 这批历史包的解压代码用到了 BMI 指令，失败时连内核日志都来不及输出。
+assert_release_cpu() {
+    local tag="$1"
+    [[ "$tag" =~ ^x86_64-7\.3\.([4-9]|10)(-max)?$ ]] || return 0
+    if ! awk '/^flags[[:space:]]*:/ {
+        seen = 1
+        if ($0 !~ /[[:space:]]bmi1([[:space:]]|$)/ || $0 !~ /[[:space:]]bmi2([[:space:]]|$)/) bad = 1
+    } END { exit !(seen && !bad) }' "$CPUINFO_FILE"; then
+        echo "未检测到完整的 BMI1 和 BMI2 指令集，$tag 可能在启动时循环重启，已停止安装。"
+        echo '请选 7.4.0 或更新的版本，或保留当前可启动的内核。'
+        return 1
+    fi
+}
+
 # 每次安装只使用本次下载的 image/headers，不替换发行版的 linux-libc-dev。
 download_and_install_release() (
     local release_data="$1"
     local tag="$2"
     local package_dir asset_urls url
+    assert_release_cpu "$tag" || return 1
     asset_urls=$(printf '%s\n' "$release_data" | jq -r --arg tag "$tag" '
         .[] | select(.tag_name == $tag) | .assets[]
         | select(.name | test("^linux-(image|headers)-.*\\.deb$"))

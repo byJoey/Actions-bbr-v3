@@ -93,6 +93,7 @@ linux-7.0.y -> patches/bbrv3-linux-7.0.patch
 linux-7.1.y -> patches/bbrv3-linux-7.1.patch
 linux-7.2.y -> patches/bbrv3-linux-7.2.patch
 linux-7.3.y -> patches/bbrv3-linux-7.3.patch
+linux-7.4.y -> patches/bbrv3-linux-7.4.patch
 ```
 
 同一个主线系列内的小版本更新会自动复用同一个 patch，例如 `7.2.10 -> 7.2.11`。如果新系列还没有对应 patch，脚本会尝试已有的最新补丁。精确应用失败时，会先试运行模糊匹配，确认能应用才继续；仍有冲突就停止构建。发生跨系列回退或模糊应用时，构建日志会提示维护者重新适配补丁。
@@ -181,7 +182,7 @@ modinfo tcp_bbr 2>/dev/null | grep '^version:'
 
 ## Debian 安装后显示 Ubuntu
 
-发行版和内核构建环境是两件事。安装本项目内核不会把 Debian 换成 Ubuntu。MobaXterm 等客户端可能根据内核构建信息判断系统；本项目在 Ubuntu 的 GitHub Actions 机器上编译，`/proc/version` 中可能出现 Ubuntu 的编译器版本。
+安装本项目内核不会把 Debian 换成 Ubuntu。旧包在 Ubuntu 上编译，`/proc/version` 可能带有 Ubuntu 的编译器版本。MobaXterm 等客户端可能据此判断系统。自 7.4.0 起，标准版和 Max 都在 Debian 12 容器里编译。
 
 以系统自己的发行版信息为准：
 
@@ -411,10 +412,22 @@ sudo python3 cve_2026_31431_detector.py
 - 强制默认启用 BBR 和 fq。
 - 关闭 debug info。
 - 拒绝发布 `*-dbg*.deb` / `*-dbgsym*.deb`。
+- 解开 headers 包，核对 `.config`，用包里的工具和 Debian 12 的 GCC 编译一个外部模块。
+- 在 QEMU 里用 Ivy Bridge CPU 启动 x86_64 包，进入用户态后检查默认拥塞控制和 BBR 版本。
 
 构建不会自动更新 BBR patch 本身，也不会把另一个版本的源码改成预期版本号发布。构建用户名与主机名固定为 `byjoey@actions-bbr-v3`；编译器版本保留真实来源。
 
 ## 安装失败与云平台恢复
+
+### x86_64：选完内核又回到 GRUB
+
+如果装了 7.3.4 到 7.3.10 后循环重启，先用服务商控制台进入 GRUB 的高级选项，选回能启动的发行版内核或原来的 7.3.3。进系统后运行 `uname -r` 确认版本，保留这个能启动的内核。
+
+用 QEMU 模拟 Ivy Bridge 时，7.3.3 能进用户态，7.3.4 和 7.3.10 在输出第一行内核日志前就重启了。只给虚拟 CPU 加 AVX2 没用，加上 BMI1 和 BMI2 后，7.3.10 能继续启动。安装脚本会在缺少 BMI1 或 BMI2 时拦住这批旧包。详见 [#43](https://github.com/byJoey/Actions-bbr-v3/issues/43) 和 [#46](https://github.com/byJoey/Actions-bbr-v3/issues/46)。
+
+如果 Debian 12 上的 DKMS 报 `CPU ISA level is lower than required`、缺少 `GLIBC_2.38` 或不认识 `-fmin-function-alignment`，请换用 7.4.0 或更新版本的配套 image 和 headers，不要单独替换系统的 glibc。
+
+华为云 KVM 上报告的 [#47](https://github.com/byJoey/Actions-bbr-v3/issues/47) 有 `fpstate_reset` 调用栈。模拟关闭 XSAVES 未复现这次崩溃，尚未在该机型上验证。遇到相同日志时请先切回发行版内核。
 
 ### OCI ARM64：DKMS 模块编译失败
 
