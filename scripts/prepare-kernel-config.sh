@@ -116,6 +116,11 @@ reject_enabled_config() {
 
 validate_config() {
   local symbol
+  # 生成 modules.builtin.ranges 时内核直接调用 gawk，系统的其他 awk 不能替代它。
+  if grep -qx 'CONFIG_BUILTIN_MODULE_RANGES=y' .config && ! command -v gawk >/dev/null; then
+    echo 'CONFIG_BUILTIN_MODULE_RANGES 需要 gawk，请先安装 gawk 再构建。' >&2
+    exit 1
+  fi
   for symbol in ACPI SYSFS PCI PCI_MSI BLOCK SCSI SCSI_LOWLEVEL SCSI_FC_ATTRS \
     BLK_DEV_SD NET NETDEVICES NET_CORE HYPERV HYPERV_STORAGE \
     HYPERV_NET PCI_HYPERV PCI_HYPERV_INTERFACE NVME_CORE BLK_DEV_NVME; do

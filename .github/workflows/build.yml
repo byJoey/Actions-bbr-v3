@@ -168,7 +168,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             build-essential python3 pkg-config openssl \
             libncurses-dev libssl-dev libelf-dev libdw-dev \
-            bison bc flex rsync debhelper \
+            bison bc flex gawk rsync debhelper \
             dpkg-dev fakeroot kmod cpio dwarves \
             lz4 zstd xz-utils curl jq
           if [[ "$ARCH" == x86_64 ]]; then
